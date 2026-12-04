@@ -12,25 +12,25 @@ import { ringAlpha } from "../../utils/rimBand";
   The CSS orb that stood here held still. Now, as in render.xix3D's RenderStudio (its RENDERING OVERLAY): the photo
   under a dark, slightly blurred scrim; the orb is the Render button's live metal (the same shader, RenderButton.tsx),
   its dark scrim, the flare ring turning round it, a white rim and the star, with a blue glow breathing behind; under it
-  one word, "Rendering", and "1 of 2" for a batch. Until the server has found the wheels, a soft light passes over the
-  photo, so the screen is never still. Once mask_complete brings the wheel cut-out, the studio's WheelLift: the wheels
-  at full brightness with a shadow, the blue glow breathing round their own edge, a band of the button's metal travelling
-  round each rim (a smooth ring drawn from the cut-out, rimBand.ts), the orb steps aside and the word drops to the foot.
+  one word, "Rendering", and "1 of 2" for a batch. Once mask_complete brings the wheel cut-out, the studio's WheelLift:
+  the wheels at full brightness with a shadow, the blue glow breathing round their own edge, a band of the button's
+  metal travelling round each rim (a smooth ring drawn from the cut-out, rimBand.ts), the orb steps aside and the word
+  drops to the foot.
 
-  Reduced motion: the metal turns slowly, the glow, ring, light pass and rims hold still.
+  Reduced motion: the metal turns slowly, the glow, ring and rims hold still.
 */
 
 /** How slowly the orb's metal turns with reduced motion. */
 const CALM = 0.3;
 
 /** The orb: render.xix3D's render orb, one WebGL context, released when the wheels light up or the screen goes. */
-function Orb() {
+function Orb(props: { out?: boolean }) {
   let metal!: HTMLSpanElement;
 
   onMount(() => onCleanup(liveMetal(metal, () => 1, CALM)));
 
   return (
-    <div class="xw-ro" aria-hidden="true">
+    <div class={`xw-ro ${props.out ? "out" : ""}`} aria-hidden="true">
       <span class="xw-ro-glow" />
       <div class="xw-ro-ball">
         <span class="xw-cta-m" ref={metal} />
@@ -185,26 +185,36 @@ function Words(props: { of: Of; class?: string }) {
  */
 export function LoadingOverlay(props: { photo?: string | null; cutout?: string | null; of?: Of; wordsBelow?: boolean }) {
   const cut = () => (props.cutout && props.photo ? props.cutout : null);
+  // The orb steps aside where it stands (render.xix3D's lift-orb-out: to nothing and 0.6 its size in 260 ms), then goes,
+  // which releases its WebGL context.
+  const [orbOn, setOrbOn] = createSignal(true);
+
+  createEffect(() => {
+    if (!cut()) return setOrbOn(true);
+    const t = window.setTimeout(() => setOrbOn(false), 260);
+
+    onCleanup(() => clearTimeout(t));
+  });
 
   return (
     <div class="xw-lvo" role="status">
-      {/* Before the wheels are found: a soft light passing over the photo (render.xix3D's CarSweep sheen). */}
-      <Show when={!cut()}>
-        <div class="xw-scan" aria-hidden="true">
-          <For each={[0, 1, 2]}>{(i) => <i style={{ "--i": String(i) }} />}</For>
-        </div>
-      </Show>
       <Show when={cut()} keyed>
         {(url) => <WheelLift cutout={url} photo={props.photo!} />}
       </Show>
-      <div class={`xw-lvw ${cut() ? "low" : ""}`}>
-        <Show when={!cut()}>
-          <Orb />
+      <div class="xw-lvw">
+        <Show when={orbOn()}>
+          <Orb out={!!cut()} />
         </Show>
-        <Show when={!(cut() && props.wordsBelow)}>
+        <Show when={!cut()}>
           <Words of={props.of} />
         </Show>
       </div>
+      {/* With the wheels lit the word drops to the foot of the photo, off the car (lift-low); a phone puts it under. */}
+      <Show when={cut() && !props.wordsBelow}>
+        <div class="xw-lvw low">
+          <Words of={props.of} />
+        </div>
+      </Show>
     </div>
   );
 }
