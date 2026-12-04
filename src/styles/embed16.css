@@ -228,7 +228,8 @@
 .xw-btn.ai:hover { background: #1c0630; }
 .xw-btn.ai:disabled { opacity: 1; cursor: not-allowed; }
 .xw-btn.ai:disabled:hover { background: #1c0630; }
-/* The metal. Its still look shows until the shader's first frame covers it, and stays where there is no WebGL. */
+/* The metal. Its still look shows until the shader's first frame covers it, and stays where there is no WebGL:
+   the shader's own six colour stops, in its order (render.xix3D METAL_GRADIENT), under a glossy sheen. */
 .xw-cta-m {
   position: absolute;
   inset: 0;
@@ -236,15 +237,16 @@
   border-radius: inherit;
   clip-path: inset(0 round 999px);
   background:
-    linear-gradient(115deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.16) 56%, rgba(0, 0, 0, 0.22)),
-    linear-gradient(115deg, #eef3ff 0%, #a9c6ff 12%, #8aa2ff 24%, #c79cff 36%, #ff9ad6 48%, #93d9ff 60%, #bcd4ff 74%, #eef3ff 100%);
+    linear-gradient(115deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.12) 56%, rgba(0, 0, 0, 0.22)),
+    linear-gradient(115deg, #f7e8ff 0%, #1c0630 13%, #1c0630 20%, #d68bff 33%, #12041f 46%, #12041f 54%, #f7e8ff 67%, #190428 80%, #190428 87%, #f7e8ff 100%);
   background-size: 200% 100%, 300% 100%;
 }
 .xw-cta-m.st { animation: xw-metal 4.5s linear infinite; }
 @keyframes xw-metal { from { background-position: 120% 50%, 0% 50%; } to { background-position: -120% 50%, 200% 50%; } }
 .xw-cta-m canvas { display: block; width: 100%; height: 100%; }
 .xw-cta-s { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(6, 4, 14, 0.2), rgba(6, 4, 14, 0.46)); }
-.xw-btn.ai:disabled .xw-cta-s { background: rgba(10, 11, 20, 0.42); }
+/* Darker than render.xix3D's 0.42 (review, 4 December: "Pick a finish" read pale on the metal's light sweep). */
+.xw-btn.ai:disabled .xw-cta-s { background: rgba(10, 11, 20, 0.6); }
 /* The flare ring: a conic layer turned by a transform (the compositor turns it), carved to a 2.5px band. */
 .xw-cta-ring {
   position: absolute;
@@ -292,7 +294,7 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   background: radial-gradient(closest-side, rgba(6, 4, 14, 0.4) 45%, rgba(6, 4, 14, 0));
 }
-.xw-btn.ai:disabled .xw-cta-l { color: rgba(255, 255, 255, 0.9); }
+.xw-btn.ai:disabled .xw-cta-l { color: #fff; }
 .xw-cta-l svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)); }
 @media (hover: hover) {
   .xw-btn.ai:hover:not(:disabled) { transform: translateY(-1px) scale(1.01); }
@@ -968,18 +970,20 @@
 /* a brand's finishes under its photo: a circle over its name, level, so four fit beside Render */
 /* Every finish the same height (its name always keeps two lines of room), so every circle sits on one line
    (CD, 4 December: "not aligned properly"). The row scrolls in its own space and never runs under Render. */
-.xw-bwrap { position: relative; flex: 1; min-width: 0; display: flex; }
-.xw-bcol { height: 76px; gap: 10px; }
-.xw-bcol .xw-sw:not(.solo) { height: auto; width: 96px; flex-direction: column; align-items: center; gap: 4px; padding: 0; text-align: center; font-size: 10.5px; line-height: 1.15; }
+.xw-bwrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; container-type: inline-size; }
+.xw-bcol { height: 76px; gap: 6px; }
+/* A finish gives up width (96 down to 90, where the longest name still fits two lines) before the row has to scroll, so six fit beside Render at 1024. */
+.xw-bcol .xw-sw:not(.solo) { height: auto; width: auto; flex: 0 1 96px; min-width: 90px; flex-direction: column; align-items: center; gap: 4px; padding: 0; text-align: center; font-size: 10.5px; line-height: 1.15; }
 .xw-bcol .xw-sw:not(.solo) .xw-wc { width: 44px; height: 44px; }
 .xw-bcol .xw-sw:not(.solo) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 2.3em; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
 .xw-bcol .xw-sw.on:not(.solo) b { font-weight: 700; }
 .xw-bcol .xw-pickl { align-self: center; }
-/* the arrows on an edge with more finishes past it, level with the circles */
+/* On a narrow row the words go and the finishes keep the room. */
+@container (max-width: 700px) { .xw-bcol .xw-pickl { display: none; } }
+/* the arrows sit beside the row on an edge with more finishes past it, level with the circles, never over one */
 .xw-bar {
-  position: absolute;
-  top: 9px;
-  z-index: 2;
+  flex: none;
+  margin-top: 9px;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -993,8 +997,6 @@
   box-shadow: 0 2px 8px rgba(18, 24, 40, 0.18);
 }
 .xw-bar svg { width: 14px; height: 14px; }
-.xw-bar.l { left: 0; }
-.xw-bar.r { right: 0; }
 .xw-bar.r svg { transform: rotate(180deg); }
 
 /* links inside the picker sit in a line, not as full-width buttons */

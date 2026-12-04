@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show, type ComponentProps } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show, type ComponentProps } from "solid-js";
 import { thumb, thumbFallback } from "../../utils/thumb";
 import type { Variant } from "../../types";
 import { VALID_IMAGE_TYPES, MAX_FILE_SIZE_BYTES, MAX_IMAGE_DIMENSION } from "../../constants";
@@ -134,6 +134,11 @@ export function UploadView(props: UploadViewProps) {
     queueMicrotask(measure);
   };
 
+  // A new list of finishes (another wheel) changes what is past each edge: the arrows are worked out again.
+  createEffect(() => {
+    void props.variants.length;
+    queueMicrotask(measure);
+  });
   onCleanup(() => ro?.disconnect());
 
   // Paste works anywhere while this screen is up: nothing inside the window has focus to take it.
@@ -205,8 +210,11 @@ export function UploadView(props: UploadViewProps) {
             <>
               {/* EVERY FINISH ON ONE LINE AND IN REACH (CD, 4 December: the wheels "not aligned properly nor are they
                   all visible"): the row scrolls inside its own space beside Render, a mouse wheel scrolls it sideways,
-                  and an arrow sits on each edge that has more. */}
+                  and an arrow sits beside (never on) each edge that has more. */}
               <div class="xw-bwrap">
+                <Show when={more().l}>
+                  <button type="button" class="xw-bar l" aria-label="Earlier finishes" onClick={() => page(-1)}><IconBack /></button>
+                </Show>
                 <div
                   class={`xw-bcol ${more().l ? "ml" : ""} ${more().r ? "mr" : ""}`}
                   ref={watchRow}
@@ -222,9 +230,6 @@ export function UploadView(props: UploadViewProps) {
                   </Show>
                   <Swatches />
                 </div>
-                <Show when={more().l}>
-                  <button type="button" class="xw-bar l" aria-label="Earlier finishes" onClick={() => page(-1)}><IconBack /></button>
-                </Show>
                 <Show when={more().r}>
                   <button type="button" class="xw-bar r" aria-label="More finishes" onClick={() => page(1)}><IconBack /></button>
                 </Show>
