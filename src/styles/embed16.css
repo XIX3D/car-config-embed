@@ -212,50 +212,116 @@
 }
 .xw-more:hover { background: #fff; }
 
-/* The Render button: the studio's animated Render look, the one gradient allowed. */
+/* The Render button: render.xix3D's own animated Render button (RenderButton.tsx; render.xix3D's MetalCta and
+   RenderCta, app.css .zeno-cta). Live metal, a dark scrim, the turning flare ring, the white rim, the white word
+   with its star on a soft dark well. No CSS border: the metal runs edge to edge and the rim sits on it. */
 .xw-btn.ai {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: #0b0415;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  box-shadow: 0 8px 24px rgba(40, 10, 90, 0.32);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  padding: 0;
+  background: #1c0630;
+  border: 0;
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.85);
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
-.xw-btn.ai:hover { background: #0b0415; filter: brightness(1.12); }
-.xw-btn.ai::before {
+.xw-btn.ai:hover { background: #1c0630; }
+.xw-btn.ai:disabled { opacity: 1; cursor: not-allowed; }
+.xw-btn.ai:disabled:hover { background: #1c0630; }
+/* The metal. Its still look shows until the shader's first frame covers it, and stays where there is no WebGL. */
+.xw-cta-m {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  clip-path: inset(0 round 999px);
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.16) 56%, rgba(0, 0, 0, 0.22)),
+    linear-gradient(115deg, #eef3ff 0%, #a9c6ff 12%, #8aa2ff 24%, #c79cff 36%, #ff9ad6 48%, #93d9ff 60%, #bcd4ff 74%, #eef3ff 100%);
+  background-size: 200% 100%, 300% 100%;
+}
+.xw-cta-m.st { animation: xw-metal 4.5s linear infinite; }
+@keyframes xw-metal { from { background-position: 120% 50%, 0% 50%; } to { background-position: -120% 50%, 200% 50%; } }
+.xw-cta-m canvas { display: block; width: 100%; height: 100%; }
+.xw-cta-s { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(6, 4, 14, 0.2), rgba(6, 4, 14, 0.46)); }
+.xw-btn.ai:disabled .xw-cta-s { background: rgba(10, 11, 20, 0.42); }
+/* The flare ring: a conic layer turned by a transform (the compositor turns it), carved to a 2.5px band. */
+.xw-cta-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2.5px;
+  overflow: hidden;
+  container-type: size;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.xw-cta-ring::before {
   content: "";
   position: absolute;
-  inset: -45% -12%;
-  z-index: -1;
-  filter: blur(10px);
-  background:
-    radial-gradient(15% 60% at 14% 62%, #1257e8 0, rgba(18, 87, 232, 0) 100%),
-    radial-gradient(13% 55% at 38% 100%, #7fc6dc 0, rgba(127, 198, 220, 0) 100%),
-    radial-gradient(20% 80% at 68% 30%, #8a58c4 0, rgba(138, 88, 196, 0) 100%),
-    radial-gradient(11% 70% at 94% 70%, #c2441a 0, rgba(194, 68, 26, 0) 100%);
-  animation: xw-aiflow 7s ease-in-out infinite alternate;
+  top: 50%;
+  left: 50%;
+  width: 200vmax;
+  height: 200vmax;
+  width: 150cqmax;
+  height: 150cqmax;
+  background: conic-gradient(rgba(255,255,255,0.7) 0deg, rgba(255,255,255,0.45) 40deg, rgba(220,224,230,0.16) 80deg, rgba(200,204,212,0.06) 100deg, rgba(200,204,212,0.06) 130deg, rgba(255,255,255,0.4) 150deg, rgba(190,150,255,0.62) 162deg, rgba(130,180,255,0.68) 170deg, rgba(130,235,255,0.62) 178deg, rgba(170,255,180,0.55) 184deg, rgba(255,255,160,0.62) 190deg, rgba(255,180,115,0.68) 198deg, rgba(255,115,115,0.62) 206deg, rgba(255,255,255,0.4) 224deg, rgba(200,204,212,0.06) 260deg, rgba(200,204,212,0.06) 290deg, rgba(220,224,230,0.16) 320deg, rgba(255,255,255,0.45) 340deg, rgba(255,255,255,0.7) 360deg);
+  animation: xw-ring 8s linear infinite;
 }
-@keyframes xw-aiflow {
-  from { transform: translateX(-14%) scaleX(1.05); }
-  to { transform: translateX(14%) scaleX(1.12); }
-}
-@media (prefers-reduced-motion: reduce) { .xw-btn.ai::before { animation: none; } }
-.xw-btn.ai:disabled { opacity: 0.38; filter: saturate(0.6); }
-.xw-ctl .xw-btn.ai { width: 250px; }
-.xw-chip {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(18, 20, 28, 0.55);
-  font-size: 12.5px;
+@keyframes xw-ring { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+.xw-btn.ai:disabled .xw-cta-ring { display: none; }
+.xw-cta-rim { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); transition: box-shadow 0.2s; }
+.xw-cta-l {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 28px;
   font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  background: radial-gradient(closest-side, rgba(6, 4, 14, 0.4) 45%, rgba(6, 4, 14, 0));
+}
+.xw-btn.ai:disabled .xw-cta-l { color: rgba(255, 255, 255, 0.9); }
+.xw-cta-l svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)); }
+@media (hover: hover) {
+  .xw-btn.ai:hover:not(:disabled) { transform: translateY(-1px) scale(1.01); }
+  .xw-btn.ai:hover:not(:disabled) .xw-cta-rim { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+  .xw-btn.ai:hover:not(:disabled) .xw-cta-ring { opacity: 1; }
+}
+.xw-btn.ai:focus-visible:not(:disabled) { outline: none; transform: translateY(-1px) scale(1.01); }
+.xw-btn.ai:focus-visible:not(:disabled) .xw-cta-rim { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+.xw-btn.ai:active:not(:disabled) { transform: scale(0.985); transition-duration: 0.1s; }
+@media (prefers-reduced-motion: reduce) {
+  .xw-cta-m.st, .xw-cta-ring::before { animation: none; }
+  .xw-cta-ring::before { transform: translate(-50%, -50%); }
+  .xw-btn.ai, .xw-btn.ai:hover, .xw-btn.ai:focus-visible, .xw-btn.ai:active { transform: none !important; transition: none !important; }
+}
+.xw-ctl .xw-btn.ai { width: 250px; padding: 0; }
+.xw-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-shadow: none;
 }
 
 /* ---------- upload (the studio's own screen) ---------- */
 .xw-drop {
   position: absolute;
-  inset: 32px 28px 38px;
+  inset: 10px 18px 18px;
   display: grid;
   place-items: center;
   border-radius: 24px;
@@ -900,18 +966,43 @@
 @media (prefers-reduced-motion: reduce) { .xw-lift .halo { animation: none; opacity: 0.8; } }
 
 /* a brand's finishes under its photo: a circle over its name, level, so four fit beside Render */
-.xw-bcol { height: 76px; gap: 14px; }
-.xw-bcol .xw-sw:not(.solo) { height: auto; width: 84px; flex-direction: column; align-items: center; gap: 4px; padding: 0; text-align: center; font-size: 10.5px; line-height: 1.15; }
+/* Every finish the same height (its name always keeps two lines of room), so every circle sits on one line
+   (CD, 4 December: "not aligned properly"). The row scrolls in its own space and never runs under Render. */
+.xw-bwrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.xw-bcol { height: 76px; gap: 10px; }
+.xw-bcol .xw-sw:not(.solo) { height: auto; width: 96px; flex-direction: column; align-items: center; gap: 4px; padding: 0; text-align: center; font-size: 10.5px; line-height: 1.15; }
 .xw-bcol .xw-sw:not(.solo) .xw-wc { width: 44px; height: 44px; }
-.xw-bcol .xw-sw:not(.solo) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; word-break: break-word; }
+.xw-bcol .xw-sw:not(.solo) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 2.3em; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
 .xw-bcol .xw-sw.on:not(.solo) b { font-weight: 700; }
 .xw-bcol .xw-pickl { align-self: center; }
+/* the arrows on an edge with more finishes past it, level with the circles */
+.xw-bar {
+  position: absolute;
+  top: 9px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(18, 20, 28, 0.12);
+  background: #fff;
+  color: #12141c;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(18, 24, 40, 0.18);
+}
+.xw-bar svg { width: 14px; height: 14px; }
+.xw-bar.l { left: 0; }
+.xw-bar.r { right: 0; }
+.xw-bar.r svg { transform: rotate(180deg); }
 
 /* links inside the picker sit in a line, not as full-width buttons */
 .xw-pk .xw-link { display: inline; width: auto; flex: none; padding: 0; font-size: 12.5px; }
 .xw-el .xw-link { display: block; }
 .xw-sg-o { margin-top: 6px; }
 
-/* phone: the finishes share the row, so four fit */
-.xw.ph .xw-sws .xw-sw:not(.solo) { flex: 1 1 0; width: auto; min-width: 0; }
-.xw.ph .xw-sws .xw-sw:not(.solo) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 11px; line-height: 1.15; }
+/* phone: every finish in sight, in rows of equal cells (three across on a 390 phone), each name with two lines of room */
+.xw.ph .xw-sws:not(.solo) { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 12px 4px; padding-bottom: 12px; }
+.xw.ph .xw-sws .xw-sw:not(.solo) { width: auto; min-width: 0; }
+.xw.ph .xw-sws .xw-sw:not(.solo) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 2.3em; overflow: hidden; font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; }

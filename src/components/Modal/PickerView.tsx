@@ -4,7 +4,8 @@ import type { Pick } from "../../stores/widget-store";
 import { brandLogo } from "../../utils/brandLogos";
 import { thumb, thumbFallback } from "../../utils/thumb";
 import { carName, loadSeenOn, seenOn, type Car } from "../../utils/seenOn";
-import { IconCamera, IconCheck, IconSpark } from "./icons";
+import { IconCamera, IconCheck } from "./icons";
+import { RenderButton } from "./RenderButton";
 
 /** More wheels than this are never drawn at once: the visitor narrows by brand or by search. */
 const SHOWN = 90;
@@ -490,13 +491,12 @@ export function PickerView(props: PickerViewProps) {
           </Show>
         </div>
 
-        <button type="button" class="xw-btn ai full" disabled={total() === 0} onClick={() => props.onRender()}>
-          <IconSpark />
+        <RenderButton class="full" disabled={total() === 0} onClick={() => props.onRender()}>
           {label()}
           <Show when={total() > 1} fallback={<span class="xw-bal" aria-hidden="true" />}>
             <span class="xw-chip">{total()} renders</span>
           </Show>
-        </button>
+        </RenderButton>
       </div>
     </div>
   );
