@@ -184,6 +184,8 @@ async function renderStream(req, res, raw) {
   await sleep(scenario.step)
   send('mask_complete', { gate_passed: true, attempts: 1, duration_ms: 1, cached: renderCount > 1, sockets: 2, cutout_png_b64: readFileSync(join(ASSETS, 'cutout.png')).toString('base64') })
   send('fill_started', {})
+  if (spec === 'hold-lit') return // the wheel cut-out is in and the stream stays open: the lit wheels, for as long as the test wants
+
   await sleep(scenario.step)
   send('composite_complete', { outside_change_pct: 2, residual_chroma_pct: 0, duration_ms: 1, outside_verdict: 'PASS', socket_px: 1, written_px: 1 })
   await sleep(scenario.step)

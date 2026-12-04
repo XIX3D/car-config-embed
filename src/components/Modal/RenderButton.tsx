@@ -41,9 +41,13 @@ const HOT = 2.4;
 /** Nothing to render: the metal keeps moving, slower (render.xix3D RenderCta). */
 const IDLE = 0.6;
 
-/** The live metal in `box`. Returns its clean-up; on any failure it leaves the still metal showing. */
-function liveMetal(box: HTMLElement, speed: () => number): () => void {
-  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+/**
+ * The live metal in `box`. Returns its clean-up; on any failure it leaves the still metal showing.
+ * Reduced motion holds the metal still, unless `calm` gives a slow rate to keep it turning at (the render orb).
+ */
+export function liveMetal(box: HTMLElement, speed: () => number, calm = 0): () => void {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const still = reduce && !calm;
   const fail = () => box.classList.add("st");
   let stopAll = () => {};
 
@@ -98,7 +102,7 @@ function liveMetal(box: HTMLElement, speed: () => number): () => void {
       const dt = Math.min(Math.max(now - last, 0), 50) / 1000;
 
       last = now;
-      rate += (speed() - rate) * Math.min(1, dt / 0.18);
+      rate += ((reduce ? calm : speed()) - rate) * Math.min(1, dt / 0.18);
       elapsed += dt * rate;
       gl.uniform1f(uT, elapsed);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
