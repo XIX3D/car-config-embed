@@ -61,10 +61,16 @@ const DEFAULT = {
   catalogueFail: null,
   /** Wheel ids the dealer no longer offers (read live on every request). */
   hide: [],
+  /** A render limiter: a render asked for while this many streams are open gets 429 embed_rate_limited. null = none. */
+  maxConcurrent: null,
+  /** retry_after_seconds on that 429 (null: none sent, so the widget's own 3, 6, 12 s apply). */
+  retryAfter: null,
 }
 
 let scenario = { ...DEFAULT }
 let used = 0
+/** Render streams open right now (scenario.maxConcurrent). */
+let streaming = 0
 let renderCount = 0
 let logId = 900
 const log = []
@@ -153,6 +159,11 @@ async function renderStream(req, res, raw) {
   if (scenario.limit !== null && used >= scenario.limit) {
     return json(res, 429, { error: 'visitor_limit_reached', limit: scenario.limit, used, message: "You've hit your limit. Please come back later." })
   }
+  if (scenario.maxConcurrent !== null && streaming >= scenario.maxConcurrent) {
+    log.push({ method: 'THROTTLED', path: '/api/v1/render/v2/chain/stream', open: streaming })
+
+    return json(res, 429, { error: 'embed_rate_limited', message: 'Too many renders at once.', ...(scenario.retryAfter === null ? {} : { retry_after_seconds: scenario.retryAfter }) })
+  }
   if (spec.startsWith('http:')) {
     const { status, body } = parseHttp(spec)
 
@@ -162,6 +173,8 @@ async function renderStream(req, res, raw) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
   let open = true
 
+  streaming++
+  res.on('close', () => { streaming-- })
   req.on('close', () => { open = false })
   const send = (event, data) => open && res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   const usage = () => (scenario.limit === null ? {} : { limit: scenario.limit, used })

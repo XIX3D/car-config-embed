@@ -39,6 +39,28 @@ function fromCode(code: string, body: Record<string, unknown>): RenderProblem | 
   return null
 }
 
+/**
+ * How long a throttle asks us to wait, in seconds: the Retry-After header (seconds or a date; readable only when the
+ * API exposes it to the page), else the body's retry_after_seconds (the embed limiter's own field).
+ */
+function retryAfterOf(header: string | null, body: Record<string, unknown>): number | undefined {
+  if (header) {
+    const s = Number(header)
+
+    if (Number.isFinite(s)) return Math.max(0, s)
+    const at = Date.parse(header)
+
+    if (!Number.isNaN(at)) return Math.max(0, (at - Date.now()) / 1000)
+  }
+
+  return numberOrUndefined(body.retry_after_seconds)
+}
+
+/** A throttle carries its wait, so the window can ask again quietly (Modal runSlot). */
+function withWait(p: RenderProblem, header: string | null, body: Record<string, unknown>): RenderProblem {
+  return p.kind === 'slow' ? { ...p, retryAfter: retryAfterOf(header, body) } : p
+}
+
 /** A refusal that arrived as an HTTP status before any stream. Never throws. */
 export async function problemFromResponse(res: Response): Promise<RenderProblem> {
   let body: Record<string, unknown> = {}
@@ -51,11 +73,12 @@ export async function problemFromResponse(res: Response): Promise<RenderProblem>
 
   const code = typeof body.error === 'string' ? body.error : ''
   const known = code ? fromCode(code, body) : null
+  const wait = res.headers.get('Retry-After')
 
-  if (known) return known
+  if (known) return withWait(known, wait, body)
   if (res.status === 402) return { kind: 'paused', code }
   // Any other 429 is a throttle. Some carry no `message` at all ("rate limit exceeded").
-  if (res.status === 429) return { kind: 'slow', code }
+  if (res.status === 429) return withWait({ kind: 'slow', code }, wait, body)
   if (res.status === 401) return { kind: 'expired', code }
   if (res.status === 413) return { kind: 'badfile', code }
 
@@ -80,7 +103,7 @@ export function problemFromStreamError(data: unknown): RenderProblem {
   const source = inner && typeof inner.error === 'string' ? inner : outer
   const code = typeof source.error === 'string' ? source.error : ''
 
-  if (code) return fromCode(code, source) ?? { kind: 'fail', code }
+  if (code) return withWait(fromCode(code, source) ?? { kind: 'fail', code }, null, source)
 
   // Car detection still reports in plain text (backend R4 asks for `no_car`).
   if (/not appear to be a car/i.test(message)) return { kind: 'nocar' }

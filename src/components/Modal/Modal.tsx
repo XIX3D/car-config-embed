@@ -30,6 +30,21 @@ interface Item {
   variant: Variant;
 }
 
+/** One press of Render: how many may run at once now, the finishes not started yet, and each slot's finish. */
+interface Batch {
+  width: number;
+  queue: number[];
+  items: Map<number, Item>;
+}
+
+/**
+ * A throttled render (HTTP 429) is asked again quietly, after the server's own wait when it names one, else these.
+ * Three tries, about 21 s in all; then "You're going fast", whose Try again re-runs only the finishes that did not render.
+ */
+const SLOW_RETRIES_S = [3, 6, 12];
+/** A longer wait is a cap or a cool-down (the render quota's is 30 minutes), not a burst: say so at once. */
+const SLOW_MAX_WAIT_S = 20;
+
 /** Photo problems end on the upload screen: that photo will fail the same way again. */
 const PHOTO_PROBLEMS: ProblemKind[] = ["nocar", "nowheels", "badfile"];
 
@@ -100,6 +115,8 @@ export function Modal(props: ModalProps) {
     !state.catalogue && sortedVariants().every((v) =>
       state.galleryResults.some((r) => r.photoKey === state.photoKey && r.success && r.variantId === v.id));
   const pending = () => state.galleryResults.some((r) => r.loading);
+  /** This render is still wanted: on its way, not dropped or closed. */
+  const alive = (id: number) => state.galleryResults.some((r) => r.id === id && r.loading);
   /** "2 of 5" while a batch renders: the one being made of the renders asked for on this photo. */
   const batchOf = () => {
     const mine = state.galleryResults.filter((r) => r.photoKey === state.photoKey);
@@ -160,7 +177,11 @@ export function Modal(props: ModalProps) {
     return products;
   };
 
-  const handleProblem = (id: number, problem: RenderProblem) => {
+  const addFailed = (item?: Item) => {
+    if (item && !failedItems.some((f) => f.variant.id === item.variant.id && f.product.id === item.product.id)) failedItems = [...failedItems, item];
+  };
+
+  const handleProblem = (id: number, problem: RenderProblem, batch?: Batch) => {
     const item = slotItem.get(id);
 
     debugWarn(`render ended without an image: ${problem.kind}${problem.code ? ` (${problem.code})` : ""}`);
@@ -173,8 +194,18 @@ export function Modal(props: ModalProps) {
       if (limit != null) actions.setVisitorUsage({ limit, used: problem.used ?? limit });
     }
 
-    if (problem.kind === "fail") {
-      if (item && !failedItems.some((f) => f.variant.id === item.variant.id && f.product.id === item.product.id)) failedItems = [...failedItems, item];
+    if (problem.kind === "fail" || problem.kind === "slow") {
+      addFailed(item);
+      // A throttle that outlasted its retries: the finishes not started yet would meet it too, so they wait for
+      // Try again with this one. Renders already running, and those already finished, are kept.
+      if (problem.kind === "slow" && batch) {
+        for (const q of batch.queue.splice(0)) {
+          if (!alive(q)) continue;
+          actions.dropSlot(q);
+          addFailed(batch.items.get(q));
+        }
+        if (!pending()) actions.stopLoading();
+      }
     } else {
       // Every render behind this one would be refused the same way, and none should run.
       abortAll();
@@ -184,8 +215,8 @@ export function Modal(props: ModalProps) {
 
     if (PHOTO_PROBLEMS.includes(problem.kind)) {
       actions.clearFile();
-    } else if (problem.kind !== "fail" && state.view === "loading") {
-      // A limit, a pause or a throttle: back to the photo and finishes, as the mock draws it.
+    } else if (problem.kind !== "fail" && problem.kind !== "slow" && state.view === "loading") {
+      // A limit or a pause: back to the photo and finishes, as the mock draws it.
       actions.setView("upload");
     }
     // On the result screen the bar already says it (E1); the pop-up (E2) is for a new attempt.
@@ -198,9 +229,11 @@ export function Modal(props: ModalProps) {
    * render ends without one): the batch's first render is the leader, and the others wait for it
    * so they find the mask already made (the studio's rule: one mask per photo, not one per finish).
    */
-  const runSlot = (id: number, file: File, item: Item, first: boolean, productId?: string, onMask?: () => void) => {
+  const runSlot = (id: number, file: File, item: Item, first: boolean, productId?: string, onMask?: () => void, batch?: Batch, tries = 0): Promise<unknown> => {
     const variantId = item.variant.id;
     const ctrl = new AbortController();
+    /** Seconds to wait before asking again, when this attempt was throttled (0: it was not). */
+    let retryIn = 0;
 
     controllers.set(id, ctrl);
     slotItem.set(id, item);
@@ -244,17 +277,38 @@ export function Modal(props: ModalProps) {
             actions.setView("upload");
             actions.setEmailGate(gate);
           },
-          onProblem: (problem) => handleProblem(id, problem),
+          onProblem: (problem) => {
+            const wait = problem.retryAfter ?? SLOW_RETRIES_S[tries];
+
+            // THROTTLED, NOT REFUSED (CD, 4 December, Velos: "You're going fast" after pressing Render on three
+            // finishes): the render stays on the "Rendering" screen and in the strip, and is asked again after the
+            // server's wait or 3, 6, 12 s, with one render fewer running beside it each time.
+            if (problem.kind === "slow" && tries < SLOW_RETRIES_S.length && wait <= SLOW_MAX_WAIT_S) {
+              retryIn = Math.max(1, wait);
+              if (batch) batch.width = Math.max(1, batch.width - 1);
+              debugWarn(`render throttled${problem.code ? ` (${problem.code})` : ""}: asking again in ${retryIn} s`);
+
+              return;
+            }
+            handleProblem(id, problem, batch);
+          },
         },
         ctrl.signal,
       )
       .finally(() => {
         if (controllers.get(id) === ctrl) settle(id);
+        // The leader's waiters are let go by its mask, not by a throttled attempt that never made one.
+        if (!retryIn) onMask?.();
+      })
+      .then(async () => {
+        if (!retryIn || ctrl.signal.aborted) return;
+        await new Promise((r) => setTimeout(r, retryIn * 1000));
+        if (alive(id)) return runSlot(id, file, item, first, productId, onMask, batch, tries + 1);
         onMask?.();
       });
   };
 
-  /** Renders that may run at once once the leader has made the mask. */
+  /** Renders that may run at once once the leader has made the mask (a throttle lowers it, per batch). */
   const PARALLEL = 3;
 
   /** Render these finishes (each of its wheel) on the photo on screen: the first leads, the rest follow its mask. */
@@ -289,21 +343,20 @@ export function Modal(props: ModalProps) {
     const leaderDone = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const alive = (id: number) => state.galleryResults.some((r) => r.id === id && r.loading);
-    const queue = ids.slice(1);
-    const lane = async () => {
-      let id = queue.shift();
+    const batch: Batch = { width: PARALLEL, queue: ids.slice(1), items: new Map(ids.map((id, k) => [id, items[k]])) };
+    // Lane k takes the next finish only while the batch is wider than k: a throttle narrows it to 2, then 1.
+    const lane = async (k: number) => {
+      const next = () => (k < batch.width ? batch.queue.shift() : undefined);
 
-      while (id !== undefined) {
-        if (alive(id)) await runSlot(id, file, items[ids.indexOf(id)], false, productOf(ids.indexOf(id)));
-        id = queue.shift();
+      for (let id = next(); id !== undefined; id = next()) {
+        if (alive(id)) await runSlot(id, file, items[ids.indexOf(id)], false, productOf(ids.indexOf(id)), undefined, batch);
       }
     };
 
-    runSlot(ids[0], file, items[0], true, productOf(0), release);
+    runSlot(ids[0], file, items[0], true, productOf(0), release, batch);
     // Once the leader's mask is made, the others run a few at a time and find it cached.
     leaderDone.then(() => {
-      for (let k = 0; k < PARALLEL; k++) lane();
+      for (let k = 0; k < PARALLEL; k++) lane(k);
     });
   };
 

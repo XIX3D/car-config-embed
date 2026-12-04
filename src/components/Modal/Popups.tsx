@@ -21,7 +21,8 @@ interface Note {
 const NOTES: Record<ProblemKind, Note> = {
   // The visitor's own renders for the day (backend R1: a number a day per device, 5 unless the brand set it).
   limit: { icon: IconClock, h: "You've used today's free renders", p: "Come back tomorrow, or request a quote.", a: ["Request quote", "quote"] },
-  slow: { icon: IconClock, h: "You're going fast", p: "Wait a moment, then try again.", a: ["Try again", "back"] },
+  // Shown only once the quiet retries are spent; Try again re-runs just the finishes that did not render.
+  slow: { icon: IconClock, h: "You're going fast", p: "Wait a moment, then try again.", a: ["Try again", "retry"] },
   paused: { icon: IconPause, h: "Renders are paused", p: "Please come back later.", a: ["Request quote", "quote"] },
   // What happened and what to do, in plain words (dealer notes, 18 November: "is this descriptive enough?").
   fail: { icon: IconWarn, h: "This render didn't work", p: "Try again. If it happens again, try another photo.", a: ["Try again", "retry"], b: ["Try another photo", "photo"] },

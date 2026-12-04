@@ -219,6 +219,8 @@ export interface RenderProblem {
   code?: string
   limit?: number
   used?: number
+  /** A throttle's wait, in seconds, when the server named one (Retry-After, or retry_after_seconds in the body). */
+  retryAfter?: number
 }
 
 /** The visitor's render limit and how much of it is used (backend R2). */
