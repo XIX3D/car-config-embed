@@ -32,8 +32,10 @@ async function shrink(file: File): Promise<File> {
     // otherwise reach the renderer lying on its side.
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
     const longest = Math.max(bmp.width, bmp.height)
+    const small = longest <= VEHICLE_LONG_EDGE
+    const upright = !small || !(await turned(file, bmp))
 
-    if (longest <= VEHICLE_LONG_EDGE && file.size <= VEHICLE_SKIP_BYTES) {
+    if (small && file.size <= VEHICLE_SKIP_BYTES && upright) {
       bmp.close()
 
       return file
@@ -47,14 +49,33 @@ async function shrink(file: File): Promise<File> {
     bmp.close()
 
     // A smaller file at twice the dimensions is the wrong trade; only an already-small photo may
-    // keep its original bytes.
-    if (longest <= VEHICLE_LONG_EDGE && blob.size >= file.size) return file
+    // keep its original bytes, and only if it is already upright.
+    if (small && upright && blob.size >= file.size) return file
 
     const name = `${file.name.replace(/\.[^./\\]+$/, '') || 'photo'}.jpg`
 
     return new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified })
   } catch {
     return file
+  }
+}
+
+/**
+ * A small photo is sent as it is, but a phone's "turn this picture" tag travels with it: the preview shows it turned,
+ * and a server that ignores the tag cuts the wheels out of the photo lying on its side, so its wheel mask would not
+ * line up with the picture on screen (CD, 4 December: "it doesn't trace the wheel always perfectly"). Such a photo is
+ * re-encoded upright, like a big one.
+ */
+async function turned(file: File, oriented: ImageBitmap): Promise<boolean> {
+  try {
+    const raw = await createImageBitmap(file, { imageOrientation: 'none' })
+    const differs = raw.width !== oriented.width || raw.height !== oriented.height
+
+    raw.close()
+
+    return differs
+  } catch {
+    return false
   }
 }
 
